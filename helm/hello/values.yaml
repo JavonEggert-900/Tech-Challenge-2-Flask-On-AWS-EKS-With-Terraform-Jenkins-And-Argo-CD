@@ -1,0 +1,24 @@
+image:
+  repository: 451782721842.dkr.ecr.us-east-2.amazonaws.com/hello-app
+  tag: "1c66ce4"
+  pullPolicy: IfNotPresent
+
+containerPort: 5000
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 200Mi
+  limits:
+    cpu: 300m
+    memory: 300Mi
+
+hpa:
+  minReplicas: 1
+  maxReplicas: 12
+  cpuUtilization: 50
+  memoryUtilization: 50
+
+spread:
+  maxSkew: 1
+  minDomains: 4
