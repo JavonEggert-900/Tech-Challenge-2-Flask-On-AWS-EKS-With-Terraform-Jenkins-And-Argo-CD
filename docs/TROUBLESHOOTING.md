@@ -49,3 +49,10 @@ Every issue hit during the build, in the order it happened.
 - **Cause:** Jenkins runs inside the VPC, so the cluster endpoint resolved to its private IP. The cluster security group only allowed the worker nodes on 443, not Jenkins.
 - **Fix:** Added a security-group-to-security-group rule in Terraform allowing the Jenkins SG into the cluster SG on 443.
 - **Command:** `aws_security_group_rule.jenkins_to_eks_api` in `terraform/jenkins.tf`, then `terraform apply`.
+
+## 9. Load test: HPA reached 12 replicas but only 7 pods could run
+- **Issue:** Under load the HPA scaled to its max of 12 and Cluster Autoscaler scaled to its max of 4 nodes, but 5 pods stayed Pending.
+- **Cause:** One node also ran Argo CD and the gitops app and hit the t3.small limit of 11 pods (`Too many pods`). The spread rule (`maxSkew: 1`, `whenUnsatisfiable: DoNotSchedule`) then capped every other node at one pod more than that node. Cluster Autoscaler reported `max node group size reached`.
+- **Result:** No node ever exceeded 3 app pods, so the per-node ceiling held. Total capacity was limited to 7 running pods.
+- **Possible fixes:** Use `whenUnsatisfiable: ScheduleAnyway` for a soft spread, run Argo CD on its own node group, use a larger instance type, or enable VPC CNI prefix delegation for more pods per node.
+- **Command:** `kubectl describe pod <pending-pod> | tail -5`
