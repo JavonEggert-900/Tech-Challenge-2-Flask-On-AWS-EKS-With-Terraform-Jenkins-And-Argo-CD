@@ -37,3 +37,15 @@ Every issue hit during the build, in the order it happened.
 - **Cause:** The ALB was still provisioning. Its DNS name is published a few minutes after the Ingress shows an address.
 - **Fix:** Waited until the load balancer state was `active`, then retried.
 - **Command:** `aws elbv2 describe-load-balancers --region us-east-2 --query "LoadBalancers[?contains(LoadBalancerName,'k8s-default-hello')].State.Code" --output text`
+
+## 7. Jenkins build stuck at "Waiting for next available executor"
+- **Issue:** Build #1 never started. The Built-In Node showed `[offline]`.
+- **Cause:** Amazon Linux 2023 mounts `/tmp` as a small RAM-backed disk (954 MiB on a t3.small). Jenkins' default Free Temp Space threshold is 1 GiB, so it marked the node offline.
+- **Fix:** Manage Jenkins > Nodes > Node Monitoring > Free Temp Space threshold set to 100 MiB, then brought the node back online.
+- **Side issue:** The Free Disk Space threshold was mistyped as 100 GiB, which knocked the node offline again until it was corrected to 1 GiB. Check MiB vs GiB carefully.
+
+## 8. Jenkins deploy stage timed out reaching the EKS API
+- **Issue:** Checkout, build, ECR login, and push passed. `helm upgrade` failed with `dial tcp 10.0.11.119:443: i/o timeout`.
+- **Cause:** Jenkins runs inside the VPC, so the cluster endpoint resolved to its private IP. The cluster security group only allowed the worker nodes on 443, not Jenkins.
+- **Fix:** Added a security-group-to-security-group rule in Terraform allowing the Jenkins SG into the cluster SG on 443.
+- **Command:** `aws_security_group_rule.jenkins_to_eks_api` in `terraform/jenkins.tf`, then `terraform apply`.
