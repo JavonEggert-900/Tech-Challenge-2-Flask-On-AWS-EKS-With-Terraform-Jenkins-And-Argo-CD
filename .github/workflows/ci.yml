@@ -1,0 +1,50 @@
+name: CI - build, push, bump tag
+
+on:
+  push:
+    branches: [gitops]
+    paths:
+      - "app/**"
+      - ".github/workflows/**"
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: write
+
+env:
+  AWS_REGION: us-east-2
+  ECR_REPO: 451782721842.dkr.ecr.us-east-2.amazonaws.com/hello-app
+
+jobs:
+  build-push-bump:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set image tag
+        run: echo "IMAGE_TAG=${GITHUB_SHA::7}" >> $GITHUB_ENV
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::451782721842:role/tc2-github-actions
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Log in to ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push image
+        run: |
+          docker build -t $ECR_REPO:$IMAGE_TAG app/
+          docker push $ECR_REPO:$IMAGE_TAG
+
+      - name: Bump image tag in values.yaml
+        run: |
+          sed -i "s/^  tag: .*/  tag: \"$IMAGE_TAG\"/" helm/hello/values.yaml
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add helm/hello/values.yaml
+          git commit -m "ci: deploy image $IMAGE_TAG"
+          git push
