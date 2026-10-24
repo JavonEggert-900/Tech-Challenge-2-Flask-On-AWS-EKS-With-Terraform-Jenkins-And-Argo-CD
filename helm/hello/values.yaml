@@ -1,6 +1,6 @@
 image:
   repository: 451782721842.dkr.ecr.us-east-2.amazonaws.com/hello-app
-  tag: "1c66ce4"
+  tag: "8c3076b"
   pullPolicy: IfNotPresent
 
 containerPort: 5000
